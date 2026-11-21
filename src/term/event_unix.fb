@@ -2,7 +2,7 @@
 
 mod std::term;
 
-import std::term::{EventSourceOptions, MouseEvents, Event, KeyEvent, Key, Modifier, AnsiResult, parse_ansi_event, get_size};
+import std::term::{EventSourceOptions, MouseEvents, Event, Key, Modifier, AnsiResult, parse_ansi_event, get_size};
 import std::time::{Instant, Duration};
 import std::c::{Signal, signal};
 import std::sys;
@@ -165,11 +165,11 @@ impl EventSourceUnix {
                 if (is_waiting_esc) {
                     self.shift_buffer(1);
 
-                    return Event::new_key(KeyEvent {
+                    return Event::Key {
                         key: Key::Esc,
                         char: 0,
                         mods: Modifier::None,
-                    });
+                    };
                 }
                 else {
                     return Option:[Event]::none();
@@ -190,7 +190,7 @@ impl EventSourceUnix {
                 sys::read(self.window_resize_read_fd, &byte, 1);
 
                 var size = get_size();
-                if (size.is_some()) return Event::new_resize(size.unwrap());
+                if (size.is_some()) return Event::Resize { size: size.unwrap() };
             }
         }
 

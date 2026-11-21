@@ -9,15 +9,6 @@ import std::term::{EventSourceWin32};
 #[cfg(target_family = "unix")]
 import std::term::{EventSourceUnix};
 
-pub enum EventKind {
-    Key,
-    Button,
-    Motion,
-    Resize,
-    FocusGained,
-    FocusLost,
-}
-
 pub enum Modifier {
     None = 0,
     Shift = 1,
@@ -63,6 +54,14 @@ impl Modifier {
     }
 }
 
+impl Modifier : Display {
+    pub func display(self, fmt: Formatter) {
+        if (self.is_shift()) fmt.str("Shift + ");
+        if (self.is_ctrl()) fmt.str("Ctrl + ");
+        if (self.is_alt()) fmt.str("Alt + ");
+    }
+}
+
 pub enum Key {
     Char,
 
@@ -101,95 +100,36 @@ impl Key {
     }
 
     pub func name(self) StringView {
-        if (*self == Self::Char) return "Char";
-        if (*self == Self::Enter) return "Enter";
-        if (*self == Self::Backspace) return "Backspace";
-        if (*self == Self::Tab) return "Tab";
-        if (*self == Self::Esc) return "Esc";
-        if (*self == Self::Up) return "Up";
-        if (*self == Self::Down) return "Down";
-        if (*self == Self::Left) return "Left";
-        if (*self == Self::Right) return "Right";
-        if (*self == Self::Home) return "Home";
-        if (*self == Self::End) return "End";
-        if (*self == Self::PageUp) return "PageUp";
-        if (*self == Self::PageDown) return "PageDown";
-        if (*self == Self::Delete) return "Delete";
-        if (*self == Self::Insert) return "Insert";
-        if (*self == Self::F1) return "F1";
-        if (*self == Self::F2) return "F2";
-        if (*self == Self::F3) return "F3";
-        if (*self == Self::F4) return "F4";
-        if (*self == Self::F5) return "F5";
-        if (*self == Self::F6) return "F6";
-        if (*self == Self::F7) return "F7";
-        if (*self == Self::F8) return "F8";
-        if (*self == Self::F9) return "F9";
-        if (*self == Self::F10) return "F10";
-        if (*self == Self::F11) return "F11";
-        if (*self == Self::F12) return "F12";
-
-        panic("invalid Key");
-    }
-}
-
-pub struct KeyEvent {
-    pub key: Key,
-    pub char: u32,
-    pub mods: Modifier,
-}
-
-impl KeyEvent : Display {
-    pub func display(self, fmt: Formatter) {
-        if (self.mods.is_shift()) fmt.str("Shift + ");
-        if (self.mods.is_ctrl()) fmt.str("Ctrl + ");
-        if (self.mods.is_alt()) fmt.str("Alt + ");
-
-        if (self.key == Key::Char) {
-            var buf: [4]u8;
-            var len: u32 = 0;
-            var c = self.char;
-
-            if (c <= 0x7F) {
-                // 1-byte sequence (ASCII)
-                buf[0] = c as u8;
-                len = 1;
-            }
-            else if (c <= 0x7FF) {
-                // 2-byte sequence
-                buf[0] = (0xC0 | (c >> 6)) as u8;
-                buf[1] = (0x80 | (c & 0x3F)) as u8;
-                len = 2;
-            }
-            else if (c <= 0xFFFF) {
-                // 3-byte sequence
-                buf[0] = (0xE0 | (c >> 12)) as u8;
-                buf[1] = (0x80 | ((c >> 6) & 0x3F)) as u8;
-                buf[2] = (0x80 | (c & 0x3F)) as u8;
-                len = 3;
-            }
-            else if (c <= 0x10FFFF) {
-                // 4-byte sequence
-                buf[0] = (0xF0 | (c >> 18)) as u8;
-                buf[1] = (0x80 | ((c >> 12) & 0x3F)) as u8;
-                buf[2] = (0x80 | ((c >> 6) & 0x3F)) as u8;
-                buf[3] = (0x80 | (c & 0x3F)) as u8;
-                len = 4;
-            }
-            else {
-                // Invalid codepoint fallback
-                buf[0] = '?' as u8;
-                len = 1;
-            }
-
-            fmt.str("'");
-            fmt.str(StringView { ptr: &buf[0], size: len });
-            fmt.str("'");
-
-            return;
+        match (*self) {
+            Self::Char => return "Char";
+            Self::Enter => return "Enter";
+            Self::Backspace => return "Backspace";
+            Self::Tab => return "Tab";
+            Self::Esc => return "Esc";
+            Self::Up => return "Up";
+            Self::Down => return "Down";
+            Self::Left => return "Left";
+            Self::Right => return "Right";
+            Self::Home => return "Home";
+            Self::End => return "End";
+            Self::PageUp => return "PageUp";
+            Self::PageDown => return "PageDown";
+            Self::Delete => return "Delete";
+            Self::Insert => return "Insert";
+            Self::F1 => return "F1";
+            Self::F2 => return "F2";
+            Self::F3 => return "F3";
+            Self::F4 => return "F4";
+            Self::F5 => return "F5";
+            Self::F6 => return "F6";
+            Self::F7 => return "F7";
+            Self::F8 => return "F8";
+            Self::F9 => return "F9";
+            Self::F10 => return "F10";
+            Self::F11 => return "F11";
+            Self::F12 => return "F12";
+            _ => panic("invalid Key");
         }
-
-        fmt.str(self.key.name());
     }
 }
 
@@ -201,11 +141,12 @@ pub enum Action {
 
 impl Action {
     pub func name(self) StringView {
-        if (*self == Self::Press) return "Press";
-        if (*self == Self::Drag) return "Drag";
-        if (*self == Self::Release) return "Release";
-
-        panic("invalid Action");
+        match (*self) {
+            Self::Press => return "Press";
+            Self::Drag => return "Drag";
+            Self::Release => return "Release";
+            _ => panic("invalid Action");
+        }
     }
 }
 
@@ -220,217 +161,146 @@ pub enum Button {
 
 impl Button {
     pub func name(self) StringView {
-        if (*self == Self::None) return "None";
-        if (*self == Self::Left) return "Left";
-        if (*self == Self::Middle) return "Middle";
-        if (*self == Self::Right) return "Right";
-        if (*self == Self::ScrollUp) return "ScrollUp";
-        if (*self == Self::ScrollDown) return "ScrollDown";
-
-        panic("invalid Button");
+        match (*self) {
+            Self::None => return "None";
+            Self::Left => return "Left";
+            Self::Middle => return "Middle";
+            Self::Right => return "Right";
+            Self::ScrollUp => return "ScrollUp";
+            Self::ScrollDown => return "ScrollDown";
+            _ => panic("invalid Button");
+        }
     }
-}
-
-pub struct ButtonEvent {
-    /// Whenever the button was pressed, dragged or released.
-    pub action: Action,
-
-    /// The button in question.
-    pub button: Button,
-
-    /// Modifier keys pressed when the event happened.
-    pub mods: Modifier,
-
-    /// 0-based column number.
-    pub x: u16,
-
-    /// 0-based line number.
-    pub y: u16,
-}
-
-impl ButtonEvent : Display {
-    pub func display(self, fmt: Formatter) {
-        fmt.str(self.action.name());
-        fmt.str(", ");
-
-        if (self.mods.is_shift()) fmt.str("Shift + ");
-        if (self.mods.is_ctrl()) fmt.str("Ctrl + ");
-        if (self.mods.is_alt()) fmt.str("Alt + ");
-
-        fmt.str(self.button.name());
-        fmt.str(", ");
-
-        fmt.u64(self.x, 10);
-        fmt.str(", ");
-        fmt.u64(self.y, 10);
-    }
-}
-
-pub struct MotionEvent {
-    /// 0-based column number.
-    pub x: u16,
-
-    /// 0-based line number.
-    pub y: u16,
-}
-
-impl MotionEvent : Display {
-    pub func display(self, fmt: Formatter) {
-        fmt.u64(self.x, 10);
-        fmt.str(", ");
-        fmt.u64(self.y, 10);
-    }
-}
-
-#[repr(Union)]
-struct EventData {
-    key: KeyEvent,
-    button: ButtonEvent,
-    motion: MotionEvent,
-    size: Size,
 }
 
 /// Represents any terminal event.
-pub struct Event {
-    pub kind: EventKind,
+pub union Event {
+    Key {
+        key: Key,
+        char: u32,
+        mods: Modifier,
+    };
 
-    data: EventData,
-}
+    Button {
+        /// Whenever the button was pressed, dragged or released.
+        action: Action,
 
-impl Event {
-    /// Creates a new key event.
-    pub func new_key(data: KeyEvent) Self {
-        return Self {
-            kind: EventKind::Key,
-            data: EventData { key: data },
-        };
-    }
+        /// The button in question.
+        button: Button,
 
-    /// Creates a new mouse button event.
-    pub func new_button(data: ButtonEvent) Self {
-        return Self {
-            kind: EventKind::Button,
-            data: EventData { button: data },
-        };
-    }
+        /// Modifier keys pressed when the event happened.
+        mods: Modifier,
 
-    /// Creates a new mouse motion event.
-    pub func new_motion(data: MotionEvent) Self {
-        return Self {
-            kind: EventKind::Motion,
-            data: EventData { motion: data },
-        };
-    }
+        /// 0-based column number.
+        x: u16,
 
-    /// Creates a new resize event.
-    pub func new_resize(data: Size) Self {
-        return Self {
-            kind: EventKind::Resize,
-            data: EventData { size: data },
-        };
-    }
+        /// 0-based line number.
+        y: u16,
+    };
 
-    /// Creates a new focus gained event.
-    pub func new_focus_gained() Self {
-        return Self {
-            kind: EventKind::FocusGained,
-        };
-    }
+    Motion {
+        /// 0-based column number.
+        x: u16,
 
-    /// Creates a new focus lost event.
-    pub func new_focus_lost() Self {
-        return Self {
-            kind: EventKind::FocusLost,
-        };
-    }
+        /// 0-based line number.
+        y: u16,
+    };
 
-    /// Returns true if `kind` is `EventKind::Key`.
-    pub func is_key(self) bool {
-        return self.kind == EventKind::Key;
-    }
+    Resize { size: Size };
 
-    /// Returns the `KeyEvent` if this event is a key event or panics.
-    pub func key(self) KeyEvent {
-        if (self.kind != EventKind::Key) panic("event is not a key event");
-        return self.data.key;
-    }
-
-    /// Returns true if `kind` is `EventKind::Button`.
-    pub func is_button(self) bool {
-        return self.kind == EventKind::Button;
-    }
-
-    /// Returns the `ButonEvent` if this event is a key event or panics.
-    pub func button(self) ButtonEvent {
-        if (self.kind != EventKind::Button) panic("event is not a mouse button event");
-        return self.data.button;
-    }
-
-    /// Returns true if `kind` is `EventKind::Motion`.
-    pub func is_motion(self) bool {
-        return self.kind == EventKind::Motion;
-    }
-
-    /// Returns the `MotionEvent` if this event is a mouse motion event or panics.
-    pub func motion(self) MotionEvent {
-        if (self.kind != EventKind::Motion) panic("event is not a mouse motion event");
-        return self.data.motion;
-    }
-
-    /// Returns true if `kind` is `EventKind::Resize`.
-    pub func is_resize(self) bool {
-        return self.kind == EventKind::Resize;
-    }
-
-    /// Returns the `Size` if this event is a resize event or panics.
-    pub func size(self) Size {
-        if (self.kind != EventKind::Resize) panic("event is not a resize event");
-        return self.data.size;
-    }
-
-    /// Returns true if `kind` is `EventKind::FocusGained`.
-    pub func is_focus_gained(self) bool {
-        return self.kind == EventKind::FocusGained;
-    }
-
-    /// Returns true if `kind` is `EventKind::FocusLost`.
-    pub func is_focus_lost(self) bool {
-        return self.kind == EventKind::FocusLost;
-    }
+    FocusGained;
+    FocusLost;
 }
 
 impl Event : Display {
     pub func display(self, fmt: Formatter) {
-        match (self.kind) {
-            EventKind::Key => {
+        match (*self) {
+            Event::Key { key: key, char: char, mods: mods } => {
                 fmt.str("Key(");
-                self.data.key.display(fmt);
+                mods.display(fmt);
+
+                if (key == Key::Char) {
+                    var buf: [4]u8;
+
+                    fmt.str("'");
+                    fmt.str(get_char_str(buf, char));
+                    fmt.str("'");
+                } else {
+                    fmt.str(key.name());
+                }
+
                 fmt.str(")");
             }
-            EventKind::Button => {
+            Event::Button { action: action, button: button, mods: mods, x: x, y: y } => {
                 fmt.str("Button(");
-                self.data.button.display(fmt);
+                fmt.str(action.name());
+                fmt.str(", ");
+                mods.display(fmt);
+                fmt.str(button.name());
+                fmt.str(", ");
+                fmt.u64(x, 10);
+                fmt.str(", ");
+                fmt.u64(y, 10);
                 fmt.str(")");
             }
-            EventKind::Motion => {
+            Event::Motion { x: x, y: y } => {
                 fmt.str("Motion(");
-                self.data.motion.display(fmt);
+                fmt.u64(x, 10);
+                fmt.str(", ");
+                fmt.u64(y, 10);
                 fmt.str(")");
             }
-            EventKind::Resize => {
+            Event::Resize { s: size } => {
                 fmt.str("Resize(");
-                self.data.size.display(fmt);
+                s.display(fmt);
                 fmt.str(")");
             }
-            EventKind::FocusGained => {
+            Event::FocusGained => {
                 fmt.str("FocusGained");
             }
-            EventKind::FocusLost => {
+            Event::FocusLost => {
                 fmt.str("FocusLost");
             }
-            _ => panic("invalid EventKind");
         }
     }
+}
+
+func get_char_str(buf: mut []u8, c: u32) StringView {
+    var len: u32;
+
+    if (c <= 0x7F) {
+        // 1-byte sequence (ASCII)
+        buf[0] = c as u8;
+        len = 1;
+    }
+    else if (c <= 0x7FF) {
+        // 2-byte sequence
+        buf[0] = (0xC0 | (c >> 6)) as u8;
+        buf[1] = (0x80 | (c & 0x3F)) as u8;
+        len = 2;
+    }
+    else if (c <= 0xFFFF) {
+        // 3-byte sequence
+        buf[0] = (0xE0 | (c >> 12)) as u8;
+        buf[1] = (0x80 | ((c >> 6) & 0x3F)) as u8;
+        buf[2] = (0x80 | (c & 0x3F)) as u8;
+        len = 3;
+    }
+    else if (c <= 0x10FFFF) {
+        // 4-byte sequence
+        buf[0] = (0xF0 | (c >> 18)) as u8;
+        buf[1] = (0x80 | ((c >> 12) & 0x3F)) as u8;
+        buf[2] = (0x80 | ((c >> 6) & 0x3F)) as u8;
+        buf[3] = (0x80 | (c & 0x3F)) as u8;
+        len = 4;
+    }
+    else {
+        // Invalid codepoint fallback
+        buf[0] = '?' as u8;
+        len = 1;
+    }
+
+    return StringView { ptr: buf.ptr, size: len };
 }
 
 // Event Source (Unix)

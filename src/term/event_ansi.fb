@@ -1,6 +1,6 @@
 mod std::term;
 
-import std::term::{Event, KeyEvent, Key, Modifier, ButtonEvent, Action, Button, MotionEvent};
+import std::term::{Event, Key, Modifier, Action, Button};
 
 pub struct AnsiResult {
     /// If this field is true, `event` is going to be `None` and `consumed` 0,
@@ -36,11 +36,11 @@ pub func parse_ansi_event(bytes: []u8) AnsiResult {
     // Ctrl+A to Ctrl+Z
     if (b >= 0x01 && b <= 0x1A) {
         return AnsiResult {
-            event: Event::new_key(KeyEvent {
+            event: Event::Key {
                 key: Key::Char,
                 char: b - 1 + 'a',
                 mods: Modifier::Ctrl,
-            }),
+            },
             consumed: 1,
         };
     }
@@ -89,11 +89,11 @@ pub func parse_ansi_event(bytes: []u8) AnsiResult {
     }
 
     return AnsiResult {
-        event: Event::new_key(KeyEvent {
+        event: Event::Key {
             key: Key::Char,
             char: codepoint,
             mods: Modifier::None,
-        }),
+        },
         consumed: needed_bytes,
     };
 }
@@ -121,11 +121,11 @@ func parse_escape_sequence(bytes: []u8) AnsiResult {
 
     // Alt + Key
     return AnsiResult {
-        event: Event::new_key(KeyEvent {
+        event: Event::Key {
             key: Key::Char,
             char: bytes[1],
             mods: Modifier::Alt,
-        }),
+        },
         consumed: 2,
     };
 }
@@ -194,8 +194,8 @@ func parse_csi_sequence(bytes: []u8) AnsiResult {
     // 4. Decode the modifiers and map the keys
     var mods = decode_modifier(p2);
 
-    if (terminator == 'I') return AnsiResult { event: Event::new_focus_gained(), consumed: consumed };
-    if (terminator == 'O') return AnsiResult { event: Event::new_focus_lost(), consumed: consumed };
+    if (terminator == 'I') return AnsiResult { event: Event::FocusGained, consumed: consumed };
+    if (terminator == 'O') return AnsiResult { event: Event::FocusLost, consumed: consumed };
 
     if (terminator == 'A') return new_key_event(Key::Up, mods, consumed);
     if (terminator == 'B') return new_key_event(Key::Down, mods, consumed);
@@ -304,10 +304,10 @@ func parse_sgr_mouse_sequence(bytes: []u8, end_idx: u32, consumed: u32) AnsiResu
     // If the movement bit is set AND the button code is 3 (None), it's pure hovering.
     if (is_motion_bit && button_code == 3) {
         return AnsiResult {
-            event: Event::new_motion(MotionEvent {
+            event: Event::Motion {
                 x: x0,
                 y: y0,
-            }),
+            },
             consumed: consumed,
         };
     }
@@ -338,13 +338,13 @@ func parse_sgr_mouse_sequence(bytes: []u8, end_idx: u32, consumed: u32) AnsiResu
     }
 
     return AnsiResult {
-        event: Event::new_button(ButtonEvent {
+        event: Event::Button {
             action: action,
             button: button,
             mods: mods,
             x: x0,
             y: y0,
-        }),
+        },
         consumed: consumed,
     };
 }
@@ -364,10 +364,11 @@ func decode_modifier(val: u32) Modifier {
 
 func new_key_event(key: Key, mods: Modifier, consumed: u32) AnsiResult {
     return AnsiResult {
-        event: Event::new_key(KeyEvent {
+        event: Event::Key {
             key: key,
-            mods: mods
-        }),
+            char: 0,
+            mods: mods,
+        },
         consumed: consumed,
     };
 }
