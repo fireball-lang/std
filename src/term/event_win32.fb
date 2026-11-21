@@ -2,7 +2,7 @@
 
 mod std::term;
 
-import std::term::{EventSourceOptions, Event, MouseEvents, KeyEvent, Key, Modifier, ButtonEvent, MotionEvent, Button, Action, Size};
+import std::term::{EventSourceOptions, Event, MouseEvents, Key, Modifier, Button, Action, Size};
 import std::time::{Duration};
 import std::sys;
 
@@ -69,22 +69,29 @@ impl EventSourceWin32 {
 
         if (record.type_ == sys::EventType::Mouse) {
             var event = self.convert_mouse_event(record.event.mouse);
-            if (event.is_motion() && self.opts.mouse != MouseEvents::Full) return Option:[Event]::none();
-            return event;
+
+            match (event) {
+                Event::Motion => {
+                    if (self.opts.mouse != MouseEvents::Full) return Option:[Event]::none();
+                }
+                _ => return event;
+            }
         }
 
         if (record.type_ == sys::EventType::WindowBufferSize) {
             var size = record.event.window_buffer_size.size;
 
-            return Event::new_resize(Size {
-                width: size.x as u16,
-                height: size.y as u16,
-            });
+            return Event::Resize {
+                size: Size {
+                    width: size.x as u16,
+                    height: size.y as u16,
+                }
+            };
         }
 
         if (record.type_ == sys::EventType::Focus) {
-            if (record.event.focus.set != 0) return Event::new_focus_gained();
-            return Event::new_focus_lost();
+            if (record.event.focus.set != 0) return Event::FocusGained;
+            return Event::FocusLost;
         }
 
         // Unknown event
@@ -108,13 +115,13 @@ impl EventSourceWin32 {
             var button = Button::ScrollDown;
             if (delta > 0) button = Button::ScrollUp;
 
-            return Event::new_button(ButtonEvent {
+            return Event::Button {
                 action: Action::Press,
                 button: button,
                 mods: mods,
                 x: event.mouse_position.x as u16,
                 y: event.mouse_position.y as u16,
-            });
+            };
         }
 
         // 2. Determine which button is currently active
@@ -129,10 +136,10 @@ impl EventSourceWin32 {
 
         if (flags == sys::EventFlags::MouseMoved) {
             if (buttons == 0 as sys::ButtonState) {
-                return Event::new_motion(MotionEvent {
+                return Event::Motion {
                     x: event.mouse_position.x as u16,
                     y: event.mouse_position.y as u16,
-                });
+                };
             }
 
             action = Action::Drag;
@@ -150,13 +157,13 @@ impl EventSourceWin32 {
         // Update state for the next event
         self.prev_buttons = buttons;
 
-        return Event::new_button(ButtonEvent {
+        return Event::Button {
             action: action,
             button: button,
             mods: mods,
             x: event.mouse_position.x as u16,
             y: event.mouse_position.y as u16,
-        });
+        };
     }
 }
 
@@ -219,11 +226,11 @@ func convert_win32_key_event(event: sys::KeyEventRecord) ?Event {
         unicode = 0;
     }
 
-    return Event::new_key(KeyEvent {
+    return Event::Key {
         key: key,
         char: unicode,
         mods: mods,
-    });
+    };
 }
 
 func convert_win32_modifiers(state: sys::ControlKeyState) Modifier {
