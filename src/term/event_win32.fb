@@ -73,6 +73,7 @@ impl EventSourceWin32 {
             match (event) {
                 Event::Motion => {
                     if (self.opts.mouse != MouseEvents::Full) return Option:[Event]::none();
+                    return event;
                 }
                 _ => return event;
             }
