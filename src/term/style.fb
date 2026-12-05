@@ -127,14 +127,11 @@ impl Style {
     pub func apply(self, w: mut Writer, mode: ColorMode) {
         if (mode == ColorMode::Never) return;
 
-        var fmt = Formatter::new(w);
-
         w.write("\x1b[");
 
         // Foreground & Background
-        fmt.u64(self.fg.fg_code(), 10);
-        w.write(";");
-        fmt.u64(self.bg.bg_code(), 10);
+        var fmt = Formatter::new(w);
+        fmt.u64(self.fg.fg_code()).str(";").u64(self.bg.bg_code());
 
         // Attributes
         if ((self.attrs & Attribute::Bold) != Attribute::None) {

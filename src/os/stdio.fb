@@ -5,6 +5,7 @@ import std::os::windows::{Fd};
 #[cfg(target_family = "unix")]
 import std::os::unix::{Fd};
 
+import std::fmt::{Display, format};
 import std::io::{Reader, Writer};
 import std::os::{File};
 
@@ -54,4 +55,20 @@ pub func stdout() mut Writer {
 pub func stderr() mut Writer {
     ensure_stdio_initialized();
     return &stderr_file;
+}
+
+/// Writes `args` to standard output according to `template`.
+///
+/// See `std::fmt::Formatter::format` for the template syntax.
+pub func print(template: StringView, args: ...Display) {
+    format(stdout(), template, args...);
+}
+
+/// Writes `args` to standard output according to `template`, followed by a newline.
+///
+/// See `std::fmt::Formatter::format` for the template syntax.
+pub func println(template: StringView, args: ...Display) {
+    var out = stdout();
+    format(out, template, args...);
+    out.write("\n");
 }

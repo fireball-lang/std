@@ -238,16 +238,16 @@ impl Event : Display {
                 mods.display(fmt);
                 fmt.str(button.name());
                 fmt.str(", ");
-                fmt.u64(x, 10);
+                fmt.u64(x);
                 fmt.str(", ");
-                fmt.u64(y, 10);
+                fmt.u64(y);
                 fmt.str(")");
             }
             Event::Motion { x: x, y: y } => {
                 fmt.str("Motion(");
-                fmt.u64(x, 10);
+                fmt.u64(x);
                 fmt.str(", ");
-                fmt.u64(y, 10);
+                fmt.u64(y);
                 fmt.str(")");
             }
             Event::Resize { s: size } => {

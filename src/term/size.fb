@@ -15,9 +15,7 @@ pub struct Size {
 
 impl Size : Display {
     pub func display(self, fmt: Formatter) {
-        fmt.u64(self.width, 10);
-        fmt.str(" x ");
-        fmt.u64(self.height, 10);
+        fmt.u64(self.width).str(" x ").u64(self.height);
     }
 }
 

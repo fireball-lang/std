@@ -1,7 +1,7 @@
 mod std;
 
 import std::json::{Serialize, Serializer, Deserialize, Deserializer};
-import std::fmt::{Display, Formatter};
+import std::fmt::{Display, Formatter, format};
 import std::io::{Writer};
 import std::{ArrayList};
 
@@ -21,6 +21,16 @@ impl String {
         return String {
             bytes: ArrayList:[u8]::with_capacity(capacity),
         };
+    }
+
+    /// Formats `args` according to `template` and returns the result as a new `String`.
+    ///
+    /// See `std::fmt::Formatter::format` for the template syntax. The caller owns
+    /// the returned string and must call `free` on it.
+    pub func format(template: StringView, args: ...Display) String {
+        var str = String::with_capacity(template.size);
+        format(&str, template, args...);
+        return str;
     }
 
     pub func size(self) u64 {
