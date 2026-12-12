@@ -82,9 +82,7 @@ impl Client {
         var has_user_agent = false;
         var has_accept = false;
 
-        for (var i = 0u; i < req.headers.size(); i++) {
-            var header = req.headers.get_at(i);
-
+        for (var header in req.headers.iter_ref()) {
             if (header.key_eq("Host")) continue;
             if (header.key_eq("Accept-Encoding")) continue;
             if (header.key_eq("Connection")) continue;
@@ -137,8 +135,7 @@ impl Client {
                 redirected_req.method = Method::GET;
             }
 
-            for (var j = 0u; j < req.headers.size(); j++) {
-                var header = req.headers.get_at(j);
+            for (var header in req.headers.iter_ref()) {
                 redirected_req.headers.insert(header.key, header.value);
             }
 

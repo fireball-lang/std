@@ -103,6 +103,21 @@ impl String {
 	pub func slice(self, start: u32, end: u32) StringView {
 	    return (*self as StringView).slice(start, end);
 	}
+
+	/// Splits the string view by `delimiter`.
+    ///
+    /// Empty parts are preserved:
+    /// `"a,,b,".split(",")` yields "a", "", "b", "".
+    ///
+    /// The delimiter must not be empty.
+    pub func split(self, delimiter: StringView) StringSplitIter {
+    	return (*self as StringView).split(delimiter);
+    }
+
+	/// Returns an iterator that produces raw bytes of the string view.
+	pub func iter(self) SliceIter[u8] {
+		return (*self as StringView).iter();
+	}
 }
 
 impl String : Eq[StringView] {

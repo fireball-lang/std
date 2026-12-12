@@ -324,8 +324,7 @@ impl Deserializer {
             var kind = info.enum_underlying().primitive_kind();
             var cases = info.enum_cases();
 
-            for (var i = 0u; i < cases.size; i++) {
-                var case = cases[i];
+            for (var case in cases.iter_ref()) {
                 if (case.name != token.text) continue;
 
                 if (kind.is_unsigned_integer()) {
@@ -370,8 +369,7 @@ impl Deserializer {
                 var property = self.property()?;
                 var found = false;
 
-                for (var i = 0u; i < fields.size; i++) {
-                    var field = fields[i];
+                for (var field in fields.iter_ref()) {
                     if (field.name != property.text) continue;
                     if (!field.public) break;
 

@@ -101,6 +101,16 @@ impl[K: Eq[K], V] ArrayMap[K, V] {
     pub func free(mut self) {
         self.items.free();
     }
+
+    /// Returns an iterator that produces copies of the items.
+    pub func iter(self) SliceIter[Item[K, V]] {
+       	return self.items.iter();
+    }
+
+    /// Returns an iterator that produces immutable references of the items.
+    pub func iter_ref(self) SliceIterRef[Item[K, V]] {
+       	return self.items.iter_ref();
+    }
 }
 
 impl[K: Eq[K], V] ArrayMap[K, V] : Index[K] {

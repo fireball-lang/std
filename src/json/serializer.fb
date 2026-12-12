@@ -119,8 +119,7 @@ impl Serializer {
 
             self.array_start();
 
-            for (var i = 0u; i < fields.size; i++) {
-                var field = fields[i];
+            for (var field in fields.iter_ref()) {
                 self.serialize(&(ptr as *u8)[field.offset], field.type_info);
             }
 
@@ -169,9 +168,7 @@ impl Serializer {
             var kind = info.enum_underlying().primitive_kind();
             var cases = info.enum_cases();
 
-            for (var i = 0u; i < cases.size; i++) {
-                var case = cases[i];
-
+            for (var case in cases.iter_ref()) {
                 if (kind.is_unsigned_integer()) {
                     if (kind == PrimitiveKind::U8 && *(ptr as *u8) != case.value) continue;
                     else if (kind == PrimitiveKind::U16 && *(ptr as *u16) != case.value) continue;
@@ -200,8 +197,7 @@ impl Serializer {
 
             self.object_start();
 
-            for (var i = 0u; i < fields.size; i++) {
-                var field = fields[i];
+            for (var field in fields.iter_ref()) {
                 if (!field.public) continue;
 
                 self.property(field.name);

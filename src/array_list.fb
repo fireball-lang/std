@@ -106,8 +106,27 @@ impl[T] ArrayList[T] {
         self.capacity = 0;
     }
 
+    pub func as_slice(self) []T {
+        return Slice:[T] { ptr: self.ptr, size: self.size };
+    }
+
     pub func as_mut_slice(mut self) mut []T {
         return MutSlice:[T] { ptr: self.ptr, size: self.size };
+    }
+
+    /// Returns an iterator that produces copies of the items.
+    pub func iter(self) SliceIter[T] {
+    	return SliceIter:[T]::new(self.as_slice());
+    }
+
+    /// Returns an iterator that produces immutable references of the items.
+    pub func iter_ref(self) SliceIterRef[T] {
+       	return SliceIterRef:[T]::new(self.as_slice());
+    }
+
+    /// Returns an iterator that produces mutable references of the items.
+    pub func iter_mut(mut self) SliceIterRefMut[T] {
+       	return SliceIterRefMut:[T]::new(self.as_mut_slice());
     }
 }
 

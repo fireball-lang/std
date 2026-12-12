@@ -155,6 +155,16 @@ impl HeaderMap {
     pub func free(mut self) {
         self.headers.free();
     }
+
+    /// Returns an iterator that produces copies of the headers.
+    pub func iter(self) SliceIter[Header] {
+       	return self.headers.iter();
+    }
+
+    /// Returns an iterator that produces immutable references of the headers.
+    pub func iter_ref(self) SliceIterRef[Header] {
+       	return self.headers.iter_ref();
+    }
 }
 
 impl HeaderMap : Index[StringView] {
