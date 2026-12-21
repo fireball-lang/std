@@ -106,6 +106,7 @@ impl Attribute : BitAnd[Attribute] {
 }
 
 /// Represents a style of text that can be applied on a terminal.
+#[derive(Eq)]
 pub struct Style {
     /// Foreground color of the text.
     pub fg: Color,

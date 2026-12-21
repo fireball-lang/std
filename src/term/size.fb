@@ -5,6 +5,7 @@ import std::os::{get_env};
 import std::sys;
 
 /// Size of a terminal window.
+#[derive(Eq)]
 pub struct Size {
     /// Width in number of columns.
     pub width: u16,

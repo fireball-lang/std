@@ -5,6 +5,7 @@ import std::fmt::{Display, Formatter};
 import std::{String};
 
 /// Represents a parsed URI, split into scheme, authority (host), path, query and fragment components.
+#[derive(Eq)]
 pub struct Uri {
     pub scheme: StringView,
     pub authority: StringView,

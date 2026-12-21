@@ -50,6 +50,7 @@ pub enum DigitCase {
 ///
 /// A `FormatSpec` is parsed from a template placeholder (for example `{:#x}`)
 /// and passed to the value's `Display` implementation through `Formatter`.
+#[derive(Eq)]
 pub struct FormatSpec {
     /// Numeric base (radix), from 2 to 36. Defaults to 10.
     pub base: u8,

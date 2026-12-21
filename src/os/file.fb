@@ -15,6 +15,7 @@ pub enum FileKind {
     Other,
 }
 
+#[derive(Eq)]
 pub struct FileInfo {
     pub kind: FileKind,
     pub size: u64,
@@ -100,6 +101,12 @@ impl File {
         self.fd.close();
         self.open = false;
     }
+}
+
+impl File : Eq[Self] {
+	pub func eq(self, rhs: Self) bool {
+		return self.fd == rhs.fd;
+	}
 }
 
 impl File : Reader {

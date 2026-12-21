@@ -10,6 +10,7 @@ import std::time::linux as imp;
 import std::time::macos as imp;
 
 /// Opaque value representing a single point in time.
+#[derive(Eq)]
 pub struct Instant {
     ticks: u64,
 }

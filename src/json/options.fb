@@ -1,6 +1,7 @@
 mod std::json;
 
 /// Stores configuration options for both the deserializer and serializer.
+#[derive(Eq)]
 pub struct Options {
     /// Controls one level of indentation in serialization,
     /// empty string means no identation.

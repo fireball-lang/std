@@ -45,7 +45,7 @@ func backtrace_callback(data: *void, pc: u64, filename_cstr: *u8, line: i32, fun
 
     var function = "";
     if (function_cstr != null) function = from_cstring(function_cstr);
-    if (function == "fb$std$panic_handler" || function == "fb$core$panic") return Code::Continue;
+    if (function.ends_with("panic_handler") || function.ends_with("panic")) return Code::Continue;
     if (function.starts_with("fb$")) function = function.slice(3, function.size);
 
     fmt.str("  [");

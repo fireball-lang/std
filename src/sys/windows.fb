@@ -575,6 +575,7 @@ pub struct SecPkgContext_StreamSizes {
 }
 
 #[repr(C)]
+#[derive(Eq)]
 pub struct Handle {
     pub raw: *void,
 }

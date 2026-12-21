@@ -16,6 +16,7 @@ const MAX_NANOS_REMAINDER: u64 = 709_551_615u;
 ///
 /// The `std::fmt::Display` implementation uses the following format: '3m 23s'
 /// Where the possible units are hours (h), minutes (m), seconds (s), milliseconds (ms), microseconds (us) and nanoseconds (ns) but only the two most prominent ones are printed.
+#[derive(Eq)]
 pub struct Duration {
     /// Number of seconds.
     pub secs: u64,
