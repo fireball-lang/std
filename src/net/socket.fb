@@ -59,8 +59,10 @@ impl Socket {
             open: true,
         };
     }
+}
 
-    pub func close(mut self) {
+impl Socket : Drop {
+	pub func drop(mut self) {
         self.fd.close();
         self.open = false;
     }

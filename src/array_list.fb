@@ -96,16 +96,6 @@ impl[T] ArrayList[T] {
         return self.capacity;
     }
 
-    pub func free(mut self) {
-        if (self.ptr == null) return;
-
-        free(self.ptr);
-
-        self.ptr = null;
-        self.size = 0;
-        self.capacity = 0;
-    }
-
     pub func as_slice(self) []T {
         return Slice:[T] { ptr: self.ptr, size: self.size };
     }
@@ -127,6 +117,33 @@ impl[T] ArrayList[T] {
     /// Returns an iterator that produces mutable references of the items.
     pub func iter_mut(mut self) SliceIterRefMut[T] {
        	return SliceIterRefMut:[T]::new(self.as_mut_slice());
+    }
+}
+
+impl[T] ArrayList[T] : Drop {
+	pub func drop(mut self) {
+        if (self.ptr == null) return;
+
+        var drop = typeof(T).get_vtable(typeof(Drop));
+
+        if (drop.is_some()) {
+        	var vtable = drop.unwrap();
+
+        	for (var i: u64 = 0; i < self.size; i++) {
+         		var value = Interface {
+					data: (&self.ptr[i]) as mut &void,
+					vtable: vtable,
+				};
+
+				(*(&value as &mut Drop)).drop();
+         	}
+        }
+
+        free(self.ptr);
+
+        self.ptr = null;
+        self.size = 0;
+        self.capacity = 0;
     }
 }
 

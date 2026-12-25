@@ -9,10 +9,10 @@ struct HttpSocket {
     normal: Socket,
 }
 
-impl HttpSocket {
-    func close(mut self) {
-        if (self.is_tls) self.tls.close();
-        else self.normal.close();
+impl HttpSocket : Drop {
+    func drop(mut self) {
+        if (self.is_tls) self.tls.drop();
+        else self.normal.drop();
     }
 }
 

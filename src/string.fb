@@ -5,6 +5,7 @@ import std::fmt::{Display, Formatter, format};
 import std::io::{Writer};
 import std::{ArrayList};
 
+#[derive(Drop)]
 pub struct String {
     bytes: ArrayList[u8],
 }
@@ -68,10 +69,6 @@ impl String {
     pub func set(mut self, str: StringView) {
         self.clear();
         self.write(str);
-    }
-
-    pub func free(mut self) {
-        self.bytes.free();
     }
 }
 

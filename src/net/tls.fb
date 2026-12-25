@@ -26,8 +26,10 @@ impl TlsSocket {
     pub func is_open(self) bool {
         return self.imp.is_open();
     }
+}
 
-    pub func close(mut self) {
+impl TlsSocket : Drop {
+	pub func drop(mut self) {
         self.imp.close();
     }
 }

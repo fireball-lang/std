@@ -53,7 +53,7 @@ impl Response {
                 return Option:[Self]::none();
             }
 
-            var size = socket.read(res.buffer.slice(res.filled, space)) or 0;
+            var size = socket.read(res.buffer.slice(res.filled, res.filled + space)) or 0;
             if (size == 0) {
                 free(res.buffer.ptr);
                 return Option:[Self]::none();
@@ -63,7 +63,7 @@ impl Response {
 
             // Parse header lines
             for (;;) {
-                var end = find_crlf(res.buffer.slice(res.consumed, res.filled - res.consumed));
+                var end = find_crlf(res.buffer.slice(res.consumed, res.filled));
                 if (end < 0) break;
 
                 var line = StringView { ptr: &res.buffer[res.consumed], size: end as u32 };
@@ -239,13 +239,15 @@ impl Response {
 
         return parse_u64(StringView { ptr: &line[0], size: i }, 16, 64);
     }
+}
 
-    /// Frees the response's header buffer, headers map and underlying socket.
-    pub func close(mut self) {
-        self.headers.free();
+impl Response : Drop {
+	/// Frees the response's header buffer, headers map and underlying socket.
+    pub func drop(mut self) {
+        self.headers.drop();
         free(self.buffer.ptr);
 
-        self.socket.close();
+        self.socket.drop();
     }
 }
 

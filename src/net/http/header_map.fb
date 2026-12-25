@@ -151,11 +151,6 @@ impl HeaderMap {
         return self.headers[index];
     }
 
-    /// Frees the map's backing storage. The map must not be used afterwards.
-    pub func free(mut self) {
-        self.headers.free();
-    }
-
     /// Returns an iterator that produces copies of the headers.
     pub func iter(self) SliceIter[Header] {
        	return self.headers.iter();
@@ -164,6 +159,13 @@ impl HeaderMap {
     /// Returns an iterator that produces immutable references of the headers.
     pub func iter_ref(self) SliceIterRef[Header] {
        	return self.headers.iter_ref();
+    }
+}
+
+impl HeaderMap : Drop {
+	/// Frees the map's backing storage. The map must not be used afterwards.
+    pub func drop(mut self) {
+        self.headers.drop();
     }
 }
 

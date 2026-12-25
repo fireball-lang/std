@@ -19,8 +19,10 @@ impl Library {
     pub func get(self, name: StringView) ?&void {
         return self.imp.get(name);
     }
+}
 
-    pub func close(mut self) {
+impl Library : Drop {
+	pub func drop(mut self) {
         self.imp.close();
     }
 }

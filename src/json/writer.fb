@@ -5,6 +5,7 @@ import std::json::{EntityKind, TokenKind, Token};
 import std::{ArrayList};
 import std::io;
 
+#[derive(Drop)]
 pub struct Writer {
     writer: mut io::Writer,
 
@@ -19,10 +20,6 @@ impl Writer {
         return Writer {
             writer: writer,
         };
-    }
-
-    pub func free(mut self) {
-        self.entities.free();
     }
 
     pub func object_start(mut self) {

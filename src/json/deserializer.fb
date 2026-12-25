@@ -12,6 +12,7 @@ pub interface Deserialize {
     func deserialize(mut self, de: mut& Deserializer) ?bool;
 }
 
+#[derive(Drop)]
 pub struct Deserializer {
     reader: Reader,
 
@@ -29,10 +30,6 @@ impl Deserializer {
         return Self {
             reader: r,
         };
-    }
-
-    pub func free(mut self) {
-        self.reader.free();
     }
 
     // Reader
@@ -399,11 +396,11 @@ pub func deserialize_with_options[T: Zeroable](reader: mut io::Reader, opts: Opt
 
     var value: T;
     if (de.deserialize(&value, typeof(T)).is_none()) {
-        de.free();
+        de.drop();
         return Option:[T]::none();
     }
 
-    de.free();
+    de.drop();
     return value;
 }
 

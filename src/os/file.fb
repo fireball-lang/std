@@ -92,10 +92,12 @@ impl File {
 
         return size;
     }
+}
 
-    /// Closes the file, releasing the underlying descriptor.
+impl File : Drop {
+	/// Closes the file, releasing the underlying descriptor.
     /// Panics if the file is already closed.
-    pub func close(mut self) {
+    pub func drop(mut self) {
         if (!self.open) panic("tried to close an already closed file");
 
         self.fd.close();

@@ -98,7 +98,7 @@ impl Uri : Serialize {
         self.display(Formatter::new(&str));
         se.string(str);
 
-        str.free();
+        str.drop();
     }
 }
 

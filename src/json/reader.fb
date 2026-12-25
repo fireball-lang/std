@@ -21,6 +21,7 @@ struct Entity {
     property: bool,
 }
 
+#[derive(Drop)]
 pub struct Reader {
     reader: mut io::Reader,
 
@@ -45,11 +46,6 @@ impl Reader {
         r.advance(false)?;
 
         return r;
-    }
-
-    pub func free(mut self) {
-        self.entities.free();
-        self.buffer.free();
     }
 
     pub func next(mut self) ?Token {

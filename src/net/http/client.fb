@@ -26,7 +26,7 @@ impl Client {
         var req = Request::get(url)?;
         var res = self.send(req);
 
-        req.close();
+        req.drop();
         return res;
     }
 
@@ -36,7 +36,7 @@ impl Client {
         var req = Request::delete(url)?;
         var res = self.send(req);
 
-        req.close();
+        req.drop();
         return res;
     }
 
@@ -46,7 +46,7 @@ impl Client {
         var req = Request::put(url, body)?;
         var res = self.send(req);
 
-        req.close();
+        req.drop();
         return res;
     }
 
@@ -56,7 +56,7 @@ impl Client {
         var req = Request::post(url, body)?;
         var res = self.send(req);
 
-        req.close();
+        req.drop();
         return res;
     }
 
@@ -115,7 +115,7 @@ impl Client {
             var uri_opt = Uri::parse(res.headers.get("Location"));
 
             if (uri_opt.is_none()) {
-                res.close();
+                res.drop();
                 return Option:[Response]::none();
             }
 
@@ -140,10 +140,10 @@ impl Client {
             }
 
             // Close response and send new request
-            res.close();
+            res.drop();
 
             var redirected_res = self.send_impl(redirected_req, allowed_redirects - 1u);
-            redirected_req.close();
+            redirected_req.drop();
 
             return redirected_res;
         }

@@ -24,6 +24,7 @@ pub enum Stdio {
 }
 
 /// Used to spawn a new process using `spawn`.
+#[derive(Drop)]
 pub struct ProcessInfo {
     /// The program to spawn.
     /// If the value doesn't contain any path separators,
@@ -53,13 +54,6 @@ pub struct ProcessInfo {
     /// Controls the standard error of the new process.
     /// When `Stdio::Pipe`, the `Process.stdin` field will be set.
     pub stderr: Stdio,
-}
-
-impl ProcessInfo {
-    pub func free(mut self) {
-        self.args.free();
-        self.env.free();
-    }
 }
 
 /// Represents the exit status of a spawned process.
@@ -169,7 +163,7 @@ pub func spawn(info: ProcessInfo) ?Process {
     var result = imp::spawn(info);
 
     if (path_opt.is_some()) {
-        path_opt.unwrap().free();
+        path_opt.unwrap().drop();
     }
 
     return result;

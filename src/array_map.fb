@@ -98,10 +98,6 @@ impl[K: Eq[K], V] ArrayMap[K, V] {
         return self.items[index];
     }
 
-    pub func free(mut self) {
-        self.items.free();
-    }
-
     /// Returns an iterator that produces copies of the items.
     pub func iter(self) SliceIter[Item[K, V]] {
        	return self.items.iter();
@@ -111,6 +107,44 @@ impl[K: Eq[K], V] ArrayMap[K, V] {
     pub func iter_ref(self) SliceIterRef[Item[K, V]] {
        	return self.items.iter_ref();
     }
+}
+
+impl[K: Eq[K], V] ArrayMap[K, V] : Drop {
+	pub func drop(mut self) {
+		// Key
+		var drop = typeof(K).get_vtable(typeof(Drop));
+
+        if (drop.is_some()) {
+        	var vtable = drop.unwrap();
+
+        	for (var i: u64 = 0; i < self.size(); i++) {
+         		var value = Interface {
+					data: (&self.items[i].key) as mut &void,
+					vtable: vtable,
+				};
+
+				(*(&value as &mut Drop)).drop();
+         	}
+        }
+
+        // Value
+        drop = typeof(V).get_vtable(typeof(Drop));
+
+        if (drop.is_some()) {
+	       	var vtable = drop.unwrap();
+
+	       	for (var i: u64 = 0; i < self.size(); i++) {
+          		var value = Interface {
+					data: (&self.items[i].value) as mut &void,
+					vtable: vtable,
+				};
+
+				(*(&value as &mut Drop)).drop();
+	       	}
+        }
+
+		self.items.drop();
+	}
 }
 
 impl[K: Eq[K], V] ArrayMap[K, V] : Index[K] {

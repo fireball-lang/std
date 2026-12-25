@@ -8,7 +8,8 @@ import std::net::{Uri};
 /// The `Host`, `User-Agent`, `Accept`, `Accept-Encoding`, `Connection` and `Content-Length`
 /// headers are filled in automatically by `Client` if not already set on the request.
 /// Owns its `headers` map; call `close` to release it. The `body` slice is borrowed from
-/// the caller and is not freed by `close`.
+/// the caller and is not freed by `drop`.
+#[derive(Drop)]
 pub struct Request {
     pub method: Method,
     pub uri: Uri,
@@ -54,10 +55,5 @@ impl Request {
             uri: Uri::parse(url)?,
             body: body,
         };
-    }
-
-    /// Frees the request's `headers` map. Does not free `body`.
-    pub func close(mut self) {
-        self.headers.free();
     }
 }

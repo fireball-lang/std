@@ -8,6 +8,7 @@ pub interface Serialize {
     func serialize(self, se: mut& Serializer);
 }
 
+#[derive(Drop)]
 pub struct Serializer {
     writer: Writer,
 }
@@ -22,10 +23,6 @@ impl Serializer {
         return Self {
             writer: w,
         };
-    }
-
-    pub func free(mut self) {
-        self.writer.free();
     }
 
     // Writer
@@ -217,7 +214,7 @@ impl Serializer {
 pub func serialize_with_options[T](writer: mut io::Writer, opts: Options, value: T) {
     var se = Serializer::new(writer, opts);
     se.serialize(&value, typeof(T));
-    se.free();
+    se.drop();
 }
 
 /// Serializes a `value` to the `writer` using the default options, see `Options::new()`.

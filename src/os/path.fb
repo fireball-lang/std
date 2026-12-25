@@ -13,7 +13,7 @@ pub func lookup_path(program: StringView) ?String {
         var path = String::new(program);
         if (resolve_executable(program, &path)) return path;
 
-        path.free();
+        path.drop();
         return Option:[String]::none();
     }
 
@@ -34,7 +34,7 @@ pub func lookup_path(program: StringView) ?String {
         // Check files
         if (resolve_executable(program, &path)) return path;
 
-        path.free();
+        path.drop();
         return Option:[String]::none();
     }
 
@@ -75,7 +75,7 @@ pub func lookup_path(program: StringView) ?String {
         if (resolve_executable(program, &path)) return path;
     }
 
-    path.free();
+    path.drop();
     return Option:[String]::none();
 }
 
