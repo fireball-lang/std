@@ -213,8 +213,9 @@ impl Serializer {
 /// Serializes a `value` to the `writer` using `options`.
 pub func serialize_with_options[T](writer: mut io::Writer, opts: Options, value: T) {
     var se = Serializer::new(writer, opts);
+    defer se.drop();
+
     se.serialize(&value, typeof(T));
-    se.drop();
 }
 
 /// Serializes a `value` to the `writer` using the default options, see `Options::new()`.

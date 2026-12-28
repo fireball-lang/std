@@ -94,11 +94,10 @@ impl Uri : Display {
 impl Uri : Serialize {
     pub func serialize(self, se: mut& Serializer) {
         var str: String;
+        defer str.drop();
 
         self.display(Formatter::new(&str));
         se.string(str);
-
-        str.drop();
     }
 }
 

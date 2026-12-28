@@ -128,9 +128,11 @@ impl Process {
     pub func wait(self) ?ExitStatus {
         return imp::wait(self.id);
     }
+}
 
-    /// Closes FDs associated with the process.
-    pub func close(mut self) {
+impl Process : Drop {
+	/// Closes FDs associated with the process.
+    pub func drop(mut self) {
         self.stderr.close();
         self.stdout.close();
         self.stdin.close();

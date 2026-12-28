@@ -24,40 +24,36 @@ impl Client {
     /// Returns `None` on connection or parsing failure.
     pub func get(mut self, url: StringView) ?Response {
         var req = Request::get(url)?;
-        var res = self.send(req);
+        defer req.drop();
 
-        req.drop();
-        return res;
+        return self.send(req);
     }
 
     /// Sends a `DELETE` request to `url`.
     /// Returns `None` on connection or parsing failure.
     pub func delete(mut self, url: StringView) ?Response {
-        var req = Request::delete(url)?;
-        var res = self.send(req);
+	    var req = Request::delete(url)?;
+	    defer req.drop();
 
-        req.drop();
-        return res;
+	    return self.send(req);
     }
 
     /// Sends a `PUT` request to `url` with the given `body`.
     /// Returns `None` on connection or parsing failure.
     pub func put(mut self, url: StringView, body: []u8) ?Response {
-        var req = Request::put(url, body)?;
-        var res = self.send(req);
+	    var req = Request::put(url, body)?;
+	    defer req.drop();
 
-        req.drop();
-        return res;
+	    return self.send(req);
     }
 
     /// Sends a `POST` request to `url` with the given `body`.
     /// Returns `None` on connection or parsing failure.
     pub func post(mut self, url: StringView, body: []u8) ?Response {
-        var req = Request::post(url, body)?;
-        var res = self.send(req);
+	    var req = Request::post(url, body)?;
+	    defer req.drop();
 
-        req.drop();
-        return res;
+	    return self.send(req);
     }
 
     /// Sends `req` and follows up to `max_redirect_count` redirects.
@@ -111,11 +107,12 @@ impl Client {
 
         // Handle redirections
         if (res.status.is_redirection() && allowed_redirects > 0u) {
+        	defer res.drop();
+
             // Parse Location header
             var uri_opt = Uri::parse(res.headers.get("Location"));
 
             if (uri_opt.is_none()) {
-                res.drop();
                 return Option:[Response]::none();
             }
 
@@ -131,6 +128,8 @@ impl Client {
                 body: req.body,
             };
 
+            defer redirected_req.drop();
+
             if (res.status == Status::SeeOther) {
                 redirected_req.method = Method::GET;
             }
@@ -139,13 +138,8 @@ impl Client {
                 redirected_req.headers.insert(header.key, header.value);
             }
 
-            // Close response and send new request
-            res.drop();
-
-            var redirected_res = self.send_impl(redirected_req, allowed_redirects - 1u);
-            redirected_req.drop();
-
-            return redirected_res;
+            // Send new request
+            return self.send_impl(redirected_req, allowed_redirects - 1u);
         }
 
         return res;

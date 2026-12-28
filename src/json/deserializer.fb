@@ -393,14 +393,13 @@ impl Deserializer {
 /// Deerializes a `value` from the `reader` using `options`.
 pub func deserialize_with_options[T: Zeroable](reader: mut io::Reader, opts: Options) ?T {
     var de = Deserializer::new(reader, opts)?;
+    defer de.drop();
 
     var value: T;
     if (de.deserialize(&value, typeof(T)).is_none()) {
-        de.drop();
         return Option:[T]::none();
     }
 
-    de.drop();
     return value;
 }
 

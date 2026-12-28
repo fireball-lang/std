@@ -371,9 +371,11 @@ impl EventSource {
     pub func next(mut self, timeout: Duration) ?Event {
         return self.imp.next(timeout);
     }
+}
 
-    /// Releases underlying resources and disables raw input mode.
-    pub func free(mut self) {
+impl EventSource : Drop {
+	/// Releases underlying resources and disables raw input mode.
+    pub func drop(mut self) {
         self.imp.free();
 
         event_source_active = false;
@@ -408,9 +410,12 @@ impl EventSource {
     pub func next(mut self, timeout: Duration) ?Event {
         return self.imp.next(timeout);
     }
+}
 
-    /// Releases underlying resources and disables raw input mode.
-    pub func free(mut self) {
+#[cfg(target_family = "windows")]
+impl EventSource : Drop {
+	/// Releases underlying resources and disables raw input mode.
+    pub func drop(mut self) {
         self.imp.free();
 
         event_source_active = false;
