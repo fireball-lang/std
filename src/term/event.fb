@@ -373,6 +373,7 @@ impl EventSource {
     }
 }
 
+#[cfg(target_family = "unix")]
 impl EventSource : Drop {
 	/// Releases underlying resources and disables raw input mode.
     pub func drop(mut self) {

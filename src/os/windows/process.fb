@@ -11,9 +11,11 @@ import std::sys;
 pub func spawn(info: ProcessInfo) ?Process {
     // Allocate application name
     var app_name = to_cstring(info.program);
+    defer free(app_name);
 
     // Allocate command line
     var cmd_line = String::with_capacity(64);
+    defer cmd_line.drop();
 
     write_arg(&cmd_line, info.program);
 
@@ -143,14 +145,8 @@ pub func spawn(info: ProcessInfo) ?Process {
 
     // Free environment
     if (info.env.size() > 0) {
-        environment.free();
+        environment.drop();
     }
-
-    // Free command line
-    cmd_line.free();
-
-    // Free application name
-    free(app_name);
 
     return result;
 }
