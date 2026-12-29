@@ -1,8 +1,7 @@
 mod std::json;
 
-import std::json::{Token, TokenKind};
+import std::json::{Token, TokenKind, Options};
 import std::{ArrayList};
-import std::io;
 
 enum EntityKind {
     Object,
@@ -21,44 +20,64 @@ struct Entity {
     property: bool,
 }
 
-#[derive(Drop)]
-pub struct Reader {
-    reader: mut io::Reader,
+/// Internal byte cursor used by the shared JSON scanner.
+interface TokenCursor {
+    /// Returns the current byte or 0 at the end of input.
+    func current(mut self) u8;
 
-    current: u8,
-    next: u8,
+    /// Returns the byte after the current one or 0 at the end of input.
+    func peek_next(mut self) u8;
+
+    /// Consumes the current byte. When `capture` is true the byte becomes
+    /// part of the current token's text. Returns the consumed byte.
+    func advance(mut self, capture: bool) ?u8;
+
+    /// Starts a new token at the current input position.
+    func begin_token(mut self);
+
+    /// Called after consuming a backslash. The remaining token text must be
+    /// built from decoded bytes instead of a direct input slice.
+    func begin_decoded(mut self);
+
+    /// Appends a decoded byte to the current token.
+    func emit(mut self, byte: u8);
+
+    /// Builds the token and strips surrounding quotes for `TokenKind::String`.
+    func finish_token(mut self, kind: TokenKind) Token;
+}
+
+/// Shared JSON token scanner. The cursor decides where bytes come from and
+/// whether token text can borrow from the input or must use scratch storage.
+#[derive(Drop)]
+struct Scanner[C: mut TokenCursor + mut Drop] {
+    cursor: C,
 
     entities: ArrayList[Entity],
 
-    buffer: ArrayList[u8],
-
-    pub allow_comments: bool,
-    pub allow_trailing_commas: bool,
+    allow_comments: bool,
+    allow_trailing_commas: bool,
 }
 
-impl Reader {
-    pub func new(reader: mut io::Reader) ?Reader {
-        var r = Reader {
-            reader: reader,
+impl[C: mut TokenCursor + mut Drop] Scanner[C] {
+    func new(cursor: C, opts: Options) Self {
+        return Self {
+            cursor: cursor,
+            allow_comments: opts.allow_comments,
+            allow_trailing_commas: opts.allow_trailing_commas,
         };
-
-        r.advance(false)?;
-        r.advance(false)?;
-
-        return r;
     }
 
-    pub func next(mut self) ?Token {
+    func next(mut self) ?Token {
         // Setup token parser
-        self.buffer.clear();
         self.skip_whitespace()?;
+        self.cursor.begin_token();
 
         var entity = self.entities.last() or Entity {};
         var ch = self.advance(true)?;
 
         // EOF
         if (ch == 0u) {
-            return self.token(TokenKind::EOF);
+            return self.cursor.finish_token(TokenKind::EOF);
         }
 
         // } | ]
@@ -68,7 +87,7 @@ impl Reader {
 
             self.entities.remove_last();
 
-            var token = self.token(kind);
+            var token = self.cursor.finish_token(kind);
             self.comma()?;
 
             return token;
@@ -87,7 +106,7 @@ impl Reader {
             // :
             self.skip_whitespace()?;
 
-            if (self.current != ':') {
+            if (self.cursor.current() != ':') {
                 return Option:[Token]::none();
             }
 
@@ -106,7 +125,7 @@ impl Reader {
                 property: true,
             });
 
-            return self.token(TokenKind::ObjectStart);
+            return self.cursor.finish_token(TokenKind::ObjectStart);
         }
 
         // [
@@ -115,7 +134,7 @@ impl Reader {
                 kind: EntityKind::Array,
             });
 
-            return self.token(TokenKind::ArrayStart);
+            return self.cursor.finish_token(TokenKind::ArrayStart);
         }
 
         // "..."
@@ -127,7 +146,7 @@ impl Reader {
         }
 
         // <number>
-        if (is_digit(ch) || (ch == '-' && is_digit(self.current))) {
+        if (is_digit(ch) || (ch == '-' && is_digit(self.cursor.current()))) {
             var token = self.number()?;
             self.comma()?;
 
@@ -153,11 +172,11 @@ impl Reader {
 
         self.skip_whitespace()?;
 
-        if (self.current == ',') {
+        if (self.cursor.current() == ',') {
             self.advance(false)?;
             self.skip_whitespace()?;
 
-            if ((self.current == '}' || self.current == ']') && !self.allow_trailing_commas) {
+            if ((self.cursor.current() == '}' || self.cursor.current() == ']') && !self.allow_trailing_commas) {
                 return Option:[bool]::none();
             }
 
@@ -167,7 +186,7 @@ impl Reader {
             return true;
         }
 
-        if (self.current != '}' && self.current != ']') {
+        if (self.cursor.current() != '}' && self.cursor.current() != ']') {
             return Option:[bool]::none();
         }
 
@@ -175,63 +194,65 @@ impl Reader {
     }
 
     func string(mut self) ?Token {
-        while (self.current != '"' && self.current != '\n' && self.current != 0) {
-            if (self.current != '\\') {
+        while (self.cursor.current() != '"' && self.cursor.current() != '\n' && self.cursor.current() != 0) {
+            if (self.cursor.current() != '\\') {
                 self.advance(true)?;
                 continue;
             }
 
+            // Consume backslash without capturing it.
             self.advance(false)?;
+            self.cursor.begin_decoded();
 
             // " | \ | / | b | f | n | r | t
-            if (self.current == '"' || self.current == '\\' || self.current == '/') {
+            if (self.cursor.current() == '"' || self.cursor.current() == '\\' || self.cursor.current() == '/') {
                 self.advance(true)?;
                 continue;
             }
 
             // \b
-            if (self.current == 'b') {
+            if (self.cursor.current() == 'b') {
                 self.advance(false)?;
-                self.buffer.add('\b');
+                self.cursor.emit('\b');
                 continue;
             }
 
             // \f
-            if (self.current == 'f') {
+            if (self.cursor.current() == 'f') {
                 self.advance(false)?;
-                self.buffer.add('\f');
+                self.cursor.emit('\f');
                 continue;
             }
 
             // \n
-            if (self.current == 'n') {
+            if (self.cursor.current() == 'n') {
                 self.advance(false)?;
-                self.buffer.add('\n');
+                self.cursor.emit('\n');
                 continue;
             }
 
             // \r
-            if (self.current == 'r') {
+            if (self.cursor.current() == 'r') {
                 self.advance(false)?;
-                self.buffer.add('\r');
+                self.cursor.emit('\r');
                 continue;
             }
 
             // \t
-            if (self.current == 't') {
+            if (self.cursor.current() == 't') {
                 self.advance(false)?;
-                self.buffer.add('\t');
+                self.cursor.emit('\t');
                 continue;
             }
 
             // u[0-9a-fA-F]{4}
-            if (self.current == 'u') {
+            if (self.cursor.current() == 'u') {
                 // u
                 self.advance(false)?;
 
                 // [0-9a-fA-F]{4}
                 for (var i = 0; i < 4; i++) {
-                    if (!is_hex_digit(self.current)) {
+                    if (!is_hex_digit(self.cursor.current())) {
                         return Option:[Token]::none();
                     }
 
@@ -246,65 +267,65 @@ impl Reader {
             return Option:[Token]::none();
         }
 
-        if (self.current == 0 || self.current == '\n') {
+        if (self.cursor.current() == 0 || self.cursor.current() == '\n') {
             return Option:[Token]::none();
         }
 
         self.advance(true)?;
 
-        return self.token(TokenKind::String);
+        return self.cursor.finish_token(TokenKind::String);
     }
 
     func number(mut self) ?Token {
         // [0-9]*
-        while (is_digit(self.current)) {
+        while (is_digit(self.cursor.current())) {
             self.advance(true)?;
         }
 
         // \.[0-9]+
-        if (self.current == '.') {
+        if (self.cursor.current() == '.') {
             // \.
             self.advance(true)?;
 
             // [0-9]+
-            if (!is_digit(self.current)) {
+            if (!is_digit(self.cursor.current())) {
                 return Option:[Token]::none();
             }
 
-            while (is_digit(self.current)) {
+            while (is_digit(self.cursor.current())) {
                 self.advance(true)?;
             }
         }
 
         // [eE][+-]?[0-9]+
-        if (self.current == 'e' || self.current == 'E') {
+        if (self.cursor.current() == 'e' || self.cursor.current() == 'E') {
             // [eE]
             self.advance(true)?;
 
             // [+-]?
-            if (self.current == '+' || self.current == '-') {
+            if (self.cursor.current() == '+' || self.cursor.current() == '-') {
                 self.advance(true)?;
             }
 
             // [0-9]+
-            if (!is_digit(self.current)) {
+            if (!is_digit(self.cursor.current())) {
                 return Option:[Token]::none();
             }
 
-            while (is_digit(self.current)) {
+            while (is_digit(self.cursor.current())) {
                 self.advance(true)?;
             }
         }
 
-        return self.token(TokenKind::Number);
+        return self.cursor.finish_token(TokenKind::Number);
     }
 
     func identifier(mut self) ?Token {
-        while (is_alpha(self.current)) {
+        while (is_alpha(self.cursor.current())) {
             self.advance(true)?;
         }
 
-        var token = self.token(TokenKind::True);
+        var token = self.cursor.finish_token(TokenKind::True);
 
         // true
         if (token.text.eq("true")) {
@@ -327,33 +348,20 @@ impl Reader {
         return Option:[Token]::none();
     }
 
-    func token(self, kind: TokenKind) Token {
-        var text = self.buffer as []u8;
-
-        if (kind == TokenKind::String) {
-            text = text.slice(1, text.size - 1);
-        }
-
-        return Token {
-            kind: kind,
-            text: StringView { ptr: text.ptr, size: text.size as u32 },
-        };
-    }
-
     func skip_whitespace(mut self) ?bool {
         for (;;) {
             // Whitespace
-            if (self.current == ' ' || self.current == '\t' || self.current == '\r' || self.current == '\n') {
+            if (self.cursor.current() == ' ' || self.cursor.current() == '\t' || self.cursor.current() == '\r' || self.cursor.current() == '\n') {
                 self.advance(false)?;
                 continue;
             }
 
             // Line comment
-            if (self.current == '/' && self.allow_comments && self.next == '/') {
+            if (self.cursor.current() == '/' && self.allow_comments && self.cursor.peek_next() == '/') {
                 self.advance(false)?;
                 self.advance(false)?;
 
-                while (self.current != '\n' && self.current != 0u) {
+                while (self.cursor.current() != '\n' && self.cursor.current() != 0u) {
                     self.advance(false)?;
                 }
 
@@ -361,15 +369,15 @@ impl Reader {
             }
 
             // Block comment
-            if (self.current == '/' && self.allow_comments && self.next == '*') {
+            if (self.cursor.current() == '/' && self.allow_comments && self.cursor.peek_next() == '*') {
                 self.advance(false)?;
                 self.advance(false)?;
 
                 var depth = 1;
 
-                while (self.current != 0 && depth > 0) {
+                while (self.cursor.current() != 0 && depth > 0) {
                     // /*
-                    if (self.current == '/' && self.next == '*') {
+                    if (self.cursor.current() == '/' && self.cursor.peek_next() == '*') {
                         self.advance(false)?;
                         self.advance(false)?;
 
@@ -378,7 +386,7 @@ impl Reader {
                     }
 
                     // */
-                    if (self.current == '*' && self.next == '/') {
+                    if (self.cursor.current() == '*' && self.cursor.peek_next() == '/') {
                         self.advance(false)?;
                         self.advance(false)?;
 
@@ -400,21 +408,8 @@ impl Reader {
         return true;
     }
 
-    func advance(mut self, add_to_buffer: bool) ?u8 {
-        var old = self.current;
-
-        if (add_to_buffer && old != 0) {
-            self.buffer.add(old);
-        }
-
-        self.current = self.next;
-
-        var byte: u8 = 0;
-        var read = self.reader.read(MutSlice:[u8] { ptr: &byte, size: 1 })?;
-        self.next = byte;
-        if (read == 0) self.next = 0;
-
-        return old;
+    func advance(mut self, capture: bool) ?u8 {
+        return self.cursor.advance(capture);
     }
 }
 

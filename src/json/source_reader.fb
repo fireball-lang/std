@@ -1,0 +1,104 @@
+mod std::json;
+
+import std::json::{TokenSource, Token, TokenKind, Options, Scanner, TokenCursor};
+import std::{ArrayList};
+import std::io;
+
+#[derive(Drop)]
+struct ReaderCursor {
+    reader: mut io::Reader,
+
+    current: u8,
+    next: u8,
+
+    buffer: ArrayList[u8],
+}
+
+impl ReaderCursor {
+    func new(reader: mut io::Reader) ?Self {
+        var cursor = Self {
+            reader: reader,
+        };
+
+        cursor.advance(false)?;
+        cursor.advance(false)?;
+
+        return cursor;
+    }
+}
+
+impl ReaderCursor : TokenCursor {
+    func current(mut self) u8 {
+        return self.current;
+    }
+
+    func peek_next(mut self) u8 {
+        return self.next;
+    }
+
+    func advance(mut self, capture: bool) ?u8 {
+        var old = self.current;
+
+        if (capture && old != 0) {
+            self.buffer.add(old);
+        }
+
+        self.current = self.next;
+
+        var byte: u8 = 0;
+        var read = self.reader.read(MutSlice:[u8] { ptr: &byte, size: 1 })?;
+        self.next = byte;
+        if (read == 0) self.next = 0;
+
+        return old;
+    }
+
+    func begin_token(mut self) {
+        self.buffer.clear();
+    }
+
+    func begin_decoded(mut self) {
+        // The streaming cursor captures bytes as it goes, so decoded bytes
+        // already live in the buffer.
+    }
+
+    func emit(mut self, byte: u8) {
+        self.buffer.add(byte);
+    }
+
+    func finish_token(mut self, kind: TokenKind) Token {
+        var text = self.buffer as []u8;
+
+        if (kind == TokenKind::String) {
+            text = text.slice(1, text.size - 1);
+        }
+
+        return Token {
+            kind: kind,
+            text: StringView { ptr: text.ptr, size: text.size as u32 },
+            borrowed: false,
+        };
+    }
+}
+
+#[derive(Drop)]
+pub struct ReaderSource {
+    scanner: Scanner[ReaderCursor],
+}
+
+impl ReaderSource {
+    /// Creates a new `ReaderSource` with the options `opts`.
+    pub func new(reader: mut io::Reader, opts: Options) ?Self {
+        var cursor = ReaderCursor::new(reader)?;
+
+        return Self {
+            scanner: Scanner:[ReaderCursor]::new(cursor, opts),
+        };
+    }
+}
+
+impl ReaderSource : TokenSource {
+    pub func next(mut self) ?Token {
+        return self.scanner.next();
+    }
+}

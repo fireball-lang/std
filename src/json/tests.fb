@@ -1,0 +1,369 @@
+mod std::json::tests;
+
+import std::json::{Options, ReaderSource, SliceSource, Token, TokenKind, TokenSource};
+import std::io::{MemoryReader};
+
+func missing_token() Token {
+    return Token {
+        kind: TokenKind::Null,
+        text: "unexpected",
+        borrowed: false,
+    };
+}
+
+func same_option(a: Option[Token], b: Option[Token]) bool {
+    if (a.is_none()) return b.is_none();
+    if (b.is_none()) return false;
+
+    var ta = a or missing_token();
+    var tb = b or missing_token();
+
+    return ta.kind == tb.kind && ta.text.eq(tb.text);
+}
+
+func sources_agree(data: StringView, opts: Options) bool {
+    var bytes: []u8 = data;
+    var slice = SliceSource::new(bytes, opts);
+    defer slice.drop();
+
+    var mem = MemoryReader::new(bytes);
+    var reader = ReaderSource::new(&mem, opts).expect("failed to create reader source");
+    defer reader.drop();
+
+    for (;;) {
+        var a = slice.next();
+        var b = reader.next();
+
+        if (!same_option(a, b)) return false;
+        if (a.is_none()) return true;
+
+        var t = a or missing_token();
+        if (t.kind == TokenKind::EOF) return true;
+    }
+}
+
+func expect_kind(source: mut TokenSource, kind: TokenKind) bool {
+    var t = source.next() or missing_token();
+    return t.kind == kind;
+}
+
+func expect_error(source: mut TokenSource) bool {
+    for (;;) {
+        var token = source.next();
+        if (token.is_none()) return true;
+
+        var t = token or missing_token();
+        if (t.kind == TokenKind::EOF) return false;
+    }
+}
+
+func check_basic_tokens(source: mut TokenSource, direct_borrowed: bool) bool {
+    var t = source.next() or missing_token();
+    if (t.kind != TokenKind::ObjectStart) return false;
+
+    t = source.next() or missing_token();
+    if (t.kind != TokenKind::Property || !t.text.eq("name") || t.borrowed != direct_borrowed) return false;
+
+    t = source.next() or missing_token();
+    if (t.kind != TokenKind::String || !t.text.eq("hello") || t.borrowed != direct_borrowed) return false;
+
+    t = source.next() or missing_token();
+    if (t.kind != TokenKind::Property || !t.text.eq("n") || t.borrowed != direct_borrowed) return false;
+
+    t = source.next() or missing_token();
+    if (t.kind != TokenKind::Number || !t.text.eq("-12.5e+2") || t.borrowed != direct_borrowed) return false;
+
+    t = source.next() or missing_token();
+    if (t.kind != TokenKind::Property || !t.text.eq("ok")) return false;
+    t = source.next() or missing_token();
+    if (t.kind != TokenKind::True || !t.text.eq("true") || t.borrowed != direct_borrowed) return false;
+
+    t = source.next() or missing_token();
+    if (t.kind != TokenKind::Property || !t.text.eq("no")) return false;
+    t = source.next() or missing_token();
+    if (t.kind != TokenKind::False || !t.text.eq("false") || t.borrowed != direct_borrowed) return false;
+
+    t = source.next() or missing_token();
+    if (t.kind != TokenKind::Property || !t.text.eq("nil")) return false;
+    t = source.next() or missing_token();
+    if (t.kind != TokenKind::Null || !t.text.eq("null") || t.borrowed != direct_borrowed) return false;
+
+    t = source.next() or missing_token();
+    if (t.kind != TokenKind::Property || !t.text.eq("a")) return false;
+    t = source.next() or missing_token();
+    if (t.kind != TokenKind::ArrayStart) return false;
+    t = source.next() or missing_token();
+    if (t.kind != TokenKind::String || !t.text.eq("x") || t.borrowed != direct_borrowed) return false;
+    t = source.next() or missing_token();
+    if (t.kind != TokenKind::ArrayEnd) return false;
+    t = source.next() or missing_token();
+    if (t.kind != TokenKind::ObjectEnd) return false;
+    t = source.next() or missing_token();
+    return t.kind == TokenKind::EOF;
+}
+
+func check_escapes(source: mut TokenSource) bool {
+    var t = source.next() or missing_token();
+
+    return t.kind == TokenKind::String
+        && !t.borrowed
+        && t.text.eq("a\nb\t\"c\\d\b\f\r/e");
+}
+
+func check_escaped_property(source: mut TokenSource) bool {
+    var t = source.next() or missing_token();
+    if (t.kind != TokenKind::ObjectStart) return false;
+
+    t = source.next() or missing_token();
+    return t.kind == TokenKind::Property && !t.borrowed && t.text.eq("a\nb");
+}
+
+func check_modern_comments(source: mut TokenSource) bool {
+    return expect_kind(source, TokenKind::ObjectStart)
+        && expect_kind(source, TokenKind::Property)
+        && expect_kind(source, TokenKind::Number)
+        && expect_kind(source, TokenKind::ObjectEnd)
+        && expect_kind(source, TokenKind::EOF);
+}
+
+func check_strict_comments(source: mut TokenSource) bool {
+    return expect_kind(source, TokenKind::ObjectStart)
+        && source.next().is_none();
+}
+
+func check_modern_trailing(source: mut TokenSource) bool {
+    return expect_kind(source, TokenKind::ArrayStart)
+        && expect_kind(source, TokenKind::Number)
+        && expect_kind(source, TokenKind::Number)
+        && expect_kind(source, TokenKind::ArrayEnd)
+        && expect_kind(source, TokenKind::EOF);
+}
+
+func check_strict_trailing(source: mut TokenSource) bool {
+    return expect_kind(source, TokenKind::ArrayStart)
+        && expect_kind(source, TokenKind::Number)
+        && source.next().is_none();
+}
+
+func check_empty_input(source: mut TokenSource) bool {
+    return expect_kind(source, TokenKind::EOF);
+}
+
+func check_empty_string(source: mut TokenSource, direct_borrowed: bool) bool {
+    var t = source.next() or missing_token();
+    if (t.kind != TokenKind::String || t.text.size != 0u || t.borrowed != direct_borrowed) return false;
+
+    return expect_kind(source, TokenKind::EOF);
+}
+
+func slice_rejects(data: StringView) bool {
+    var source = SliceSource::new(data, Options {});
+    defer source.drop();
+
+    return expect_error(&source);
+}
+
+func reader_rejects(data: StringView) bool {
+    var mem = MemoryReader::new(data);
+    var source = ReaderSource::new(&mem, Options {}).expect("failed to create reader source");
+    defer source.drop();
+
+    return expect_error(&source);
+}
+
+#[test("slice source: basic token kinds and text")]
+func sliceBasicTokens() bool {
+    var input = "{\"name\":\"hello\",\"n\":-12.5e+2,\"ok\":true,\"no\":false,\"nil\":null,\"a\":[\"x\"]}";
+
+    var source = SliceSource::new(input, Options {});
+    defer source.drop();
+
+    return check_basic_tokens(&source, true);
+}
+
+#[test("reader source: basic token kinds and non-borrowed text")]
+func readerBasicTokens() bool {
+    var input = "{\"name\":\"hello\",\"n\":-12.5e+2,\"ok\":true,\"no\":false,\"nil\":null,\"a\":[\"x\"]}";
+    var mem = MemoryReader::new(input);
+
+    var source = ReaderSource::new(&mem, Options {}).expect("failed to create reader source");
+    defer source.drop();
+
+    return check_basic_tokens(&source, false);
+}
+
+#[test("slice source: escapes decode to scratch and set borrowed false")]
+func sliceEscapes() bool {
+    var input = "\"a\\nb\\t\\\"c\\\\d\\b\\f\\r\\/e\"";
+
+    var source = SliceSource::new(input, Options {});
+    defer source.drop();
+
+    return check_escapes(&source);
+}
+
+#[test("reader source: escapes decode and stay non-borrowed")]
+func readerEscapes() bool {
+    var input = "\"a\\nb\\t\\\"c\\\\d\\b\\f\\r\\/e\"";
+    var mem = MemoryReader::new(input);
+
+    var source = ReaderSource::new(&mem, Options {}).expect("failed to create reader source");
+    defer source.drop();
+
+    return check_escapes(&source);
+}
+
+#[test("slice source: escaped property name is non-borrowed")]
+func sliceEscapedProperty() bool {
+    var input = "{\"a\\nb\":1}";
+
+    var source = SliceSource::new(input, Options {});
+    defer source.drop();
+
+    return check_escaped_property(&source);
+}
+
+#[test("reader source: escaped property name is non-borrowed")]
+func readerEscapedProperty() bool {
+    var input = "{\"a\\nb\":1}";
+    var mem = MemoryReader::new(input);
+
+    var source = ReaderSource::new(&mem, Options {}).expect("failed to create reader source");
+    defer source.drop();
+
+    return check_escaped_property(&source);
+}
+
+#[test("token sources agree on representative JSON")]
+func tokenSourcesAgree() bool {
+    var plain = "{\"a\":[1,-2.5e+3,true,false,null,\"x\"],\"b\":{\"c\":\"d\"}}";
+    if (!sources_agree(plain, Options {})) return false;
+
+    var comments = "{\n// line\n/* block /* nested */ */ \"a\":[1,2,],\n}";
+    if (!sources_agree(comments, Options::modern())) return false;
+
+    return true;
+}
+
+#[test("slice source: comments and trailing commas")]
+func sliceOptionsBehavior() bool {
+    var comments = "{\n// line\n/* block */ \"a\":1}";
+
+    var comments_modern = SliceSource::new(comments, Options::modern());
+    defer comments_modern.drop();
+    if (!check_modern_comments(&comments_modern)) return false;
+
+    var comments_strict = SliceSource::new(comments, Options {});
+    defer comments_strict.drop();
+    if (!check_strict_comments(&comments_strict)) return false;
+
+    var trailing = "[1,2,]";
+
+    var trailing_modern = SliceSource::new(trailing, Options::modern());
+    defer trailing_modern.drop();
+    if (!check_modern_trailing(&trailing_modern)) return false;
+
+    var trailing_strict = SliceSource::new(trailing, Options {});
+    defer trailing_strict.drop();
+    return check_strict_trailing(&trailing_strict);
+}
+
+#[test("reader source: comments and trailing commas")]
+func readerOptionsBehavior() bool {
+    var comments = "{\n// line\n/* block */ \"a\":1}";
+    var comments_modern_mem = MemoryReader::new(comments);
+
+    var comments_modern = ReaderSource::new(&comments_modern_mem, Options::modern()).expect("failed to create reader source");
+    defer comments_modern.drop();
+    if (!check_modern_comments(&comments_modern)) return false;
+
+    var comments_strict_mem = MemoryReader::new(comments);
+    var comments_strict = ReaderSource::new(&comments_strict_mem, Options {}).expect("failed to create reader source");
+    defer comments_strict.drop();
+    if (!check_strict_comments(&comments_strict)) return false;
+
+    var trailing = "[1,2,]";
+    var trailing_modern_mem = MemoryReader::new(trailing);
+
+    var trailing_modern = ReaderSource::new(&trailing_modern_mem, Options::modern()).expect("failed to create reader source");
+    defer trailing_modern.drop();
+    if (!check_modern_trailing(&trailing_modern)) return false;
+
+    var trailing_strict_mem = MemoryReader::new(trailing);
+    var trailing_strict = ReaderSource::new(&trailing_strict_mem, Options {}).expect("failed to create reader source");
+    defer trailing_strict.drop();
+    return check_strict_trailing(&trailing_strict);
+}
+
+#[test("slice source: empty input and empty string")]
+func sliceEmptyInputs() bool {
+    var empty = "";
+
+    var empty_source = SliceSource::new(empty, Options {});
+    defer empty_source.drop();
+    if (!check_empty_input(&empty_source)) return false;
+
+    var empty_string = "\"\"";
+
+    var string_source = SliceSource::new(empty_string, Options {});
+    defer string_source.drop();
+    return check_empty_string(&string_source, true);
+}
+
+#[test("reader source: empty input and empty string")]
+func readerEmptyInputs() bool {
+    var empty = "";
+    var empty_mem = MemoryReader::new(empty);
+
+    var empty_source = ReaderSource::new(&empty_mem, Options {}).expect("failed to create reader source");
+    defer empty_source.drop();
+    if (!check_empty_input(&empty_source)) return false;
+
+    var empty_string = "\"\"";
+    var string_mem = MemoryReader::new(empty_string);
+
+    var string_source = ReaderSource::new(&string_mem, Options {}).expect("failed to create reader source");
+    defer string_source.drop();
+    return check_empty_string(&string_source, false);
+}
+
+#[test("slice source: rejects malformed input")]
+func sliceMalformedInputs() bool {
+    return slice_rejects("\"abc")
+        && slice_rejects("\"a\\q\"")
+        && slice_rejects("\"a\\u12g4\"")
+        && slice_rejects("1.")
+        && slice_rejects("1e+")
+        && slice_rejects("[1 2]");
+}
+
+#[test("reader source: rejects malformed input")]
+func readerMalformedInputs() bool {
+    return reader_rejects("\"abc")
+        && reader_rejects("\"a\\q\"")
+        && reader_rejects("\"a\\u12g4\"")
+        && reader_rejects("1.")
+        && reader_rejects("1e+")
+        && reader_rejects("[1 2]");
+}
+
+#[test("token sources agree on malformed input")]
+func malformedInputsAgree() bool {
+    var unterminated = "\"abc";
+    if (!sources_agree(unterminated, Options {})) return false;
+
+    var invalid_escape = "\"a\\q\"";
+    if (!sources_agree(invalid_escape, Options {})) return false;
+
+    var invalid_unicode = "\"a\\u12g4\"";
+    if (!sources_agree(invalid_unicode, Options {})) return false;
+
+    var bad_dot = "1.";
+    if (!sources_agree(bad_dot, Options {})) return false;
+
+    var bad_exp = "1e+";
+    if (!sources_agree(bad_exp, Options {})) return false;
+
+    var missing_comma = "[1 2]";
+    return sources_agree(missing_comma, Options {});
+}

@@ -22,4 +22,15 @@ pub enum TokenKind {
 pub struct Token {
     pub kind: TokenKind,
     pub text: StringView,
+
+    /// True when `text` points directly into the source input and remains valid
+    /// for the lifetime of that input. False when `text` points into a reusable
+    /// scratch buffer and is only valid until the next `next()` call.
+    pub borrowed: bool,
+}
+
+/// Provides a way to get a stream of JSON tokens.
+pub interface TokenSource {
+    /// Returns either a token and advances past it or `None` on error.
+    func next(mut self) ?Token;
 }

@@ -1,0 +1,123 @@
+mod std::json;
+
+import std::json::{TokenSource, Token, TokenKind, Options, Scanner, TokenCursor};
+import std::{ArrayList};
+
+#[derive(Drop)]
+struct SliceCursor {
+    data: []u8,
+    pos: u64,
+
+    token_start: u64,
+    token_end: u64,
+
+    decoded: bool,
+    scratch: ArrayList[u8],
+}
+
+impl SliceCursor {
+    func new(data: []u8) Self {
+        return Self {
+            data: data,
+        };
+    }
+}
+
+impl SliceCursor : TokenCursor {
+    func current(mut self) u8 {
+        if (self.pos >= self.data.size) return 0;
+        return self.data[self.pos];
+    }
+
+    func peek_next(mut self) u8 {
+        if (self.pos + 1u >= self.data.size) return 0;
+        return self.data[self.pos + 1u];
+    }
+
+    func advance(mut self, capture: bool) ?u8 {
+        var old = self.current();
+
+        if (capture && old != 0) {
+            if (self.decoded) {
+                self.scratch.add(old);
+            } else {
+                self.token_end = self.pos + 1u;
+            }
+        }
+
+        if (self.pos < self.data.size) self.pos += 1u;
+
+        return old;
+    }
+
+    func begin_token(mut self) {
+        self.token_start = self.pos;
+        self.token_end = self.pos;
+        self.decoded = false;
+        self.scratch.clear();
+    }
+
+    func begin_decoded(mut self) {
+        if (self.decoded) return;
+
+        if (self.token_end > self.token_start) {
+            self.scratch.add_all(self.data.slice(self.token_start, self.token_end));
+        }
+
+        self.decoded = true;
+    }
+
+    func emit(mut self, byte: u8) {
+        if (!self.decoded) self.begin_decoded();
+        self.scratch.add(byte);
+    }
+
+    func finish_token(mut self, kind: TokenKind) Token {
+        var text: StringView;
+        var borrowed = false;
+
+        if (self.decoded) {
+            var bytes = self.scratch as []u8;
+            text = StringView { ptr: bytes.ptr, size: bytes.size as u32 };
+        } else {
+            borrowed = true;
+
+            if (self.token_end > self.token_start) {
+                var bytes = self.data.slice(self.token_start, self.token_end);
+                text = StringView { ptr: bytes.ptr, size: bytes.size as u32 };
+            }
+        }
+
+        if (kind == TokenKind::String) {
+            text = text.slice(1u, text.size - 1u);
+        }
+
+        return Token {
+            kind: kind,
+            text: text,
+            borrowed: borrowed,
+        };
+    }
+}
+
+#[derive(Drop)]
+pub struct SliceSource {
+    scanner: Scanner[SliceCursor],
+}
+
+impl SliceSource {
+    /// Creates a new `SliceSource` with the options `opts`.
+    pub func new(data: []u8, opts: Options) Self {
+        var cursor = SliceCursor::new(data);
+
+        return Self {
+            scanner: Scanner:[SliceCursor]::new(cursor, opts),
+        };
+    }
+}
+
+impl SliceSource : TokenSource {
+    pub func next(mut self) ?Token {
+        return self.scanner.next();
+    }
+}

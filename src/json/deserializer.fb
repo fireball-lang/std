@@ -1,6 +1,6 @@
 mod std::json;
 
-import std::json::{Reader, Token, TokenKind, Options};
+import std::json::{TokenSource, Token, TokenKind, ReaderSource, SliceSource, Options};
 import std::fmt::{parse_u64, parse_i64, parse_f64};
 import std::c::{malloc, free};
 import std::io;
@@ -14,21 +14,17 @@ pub interface Deserialize {
 
 #[derive(Drop)]
 pub struct Deserializer {
-    reader: Reader,
+    source: mut TokenSource,
 
     next: ??Token,
 }
 
 impl Deserializer {
-    /// Creates a new `Deserializer` with the options `opts`.
-    pub func new(reader: mut io::Reader, opts: Options) ?Self {
-        var r = Reader::new(reader)?;
-
-        r.allow_comments = opts.allow_comments;
-        r.allow_trailing_commas = opts.allow_trailing_commas;
-
+    /// Creates a new `Deserializer` over `source`.
+    /// The source must outlive the `Deserializer`.
+    pub func new(source: mut TokenSource) Self {
         return Self {
-            reader: r,
+            source: source,
         };
     }
 
@@ -40,7 +36,7 @@ impl Deserializer {
             return self.next.unwrap();
         }
 
-        var token = self.reader.next();
+        var token = self.source.next();
         self.next = token;
 
         return token;
@@ -55,7 +51,7 @@ impl Deserializer {
             return token;
         }
 
-        return self.reader.next();
+        return self.source.next();
     }
 
     /// Asserts that the next token is `TokenKind::ObjectStart`.
@@ -390,9 +386,12 @@ impl Deserializer {
     }
 }
 
-/// Deerializes a `value` from the `reader` using `options`.
-pub func deserialize_with_options[T: Zeroable](reader: mut io::Reader, opts: Options) ?T {
-    var de = Deserializer::new(reader, opts)?;
+/// Deserializes a `value` from the `reader` using `options`.
+pub func deserialize_with_options_reader[T: Zeroable](reader: mut io::Reader, opts: Options) ?T {
+    var source = ReaderSource::new(reader, opts)?;
+    defer source.drop();
+
+    var de = Deserializer::new(&source);
     defer de.drop();
 
     var value: T;
@@ -403,12 +402,48 @@ pub func deserialize_with_options[T: Zeroable](reader: mut io::Reader, opts: Opt
     return value;
 }
 
-/// Deerializes a `value` from the `reader` using the default options, see `Options::new()`.
-pub func deserialize[T: Zeroable](reader: mut io::Reader) ?T {
-    return deserialize_with_options:[T](reader, Options {});
+/// Deserializes a `value` from the `reader` using the default options, see `Options::new()`.
+pub func deserialize_reader[T: Zeroable](reader: mut io::Reader) ?T {
+    return deserialize_with_options_reader:[T](reader, Options {});
+}
+
+/// Deserializes a `value` from the `data` slice using `options`.
+/// Tokens without escape sequences borrow directly from `data`, so resulting
+/// `StringView` fields require `data` to outlive the returned value.
+pub func deserialize_with_options_slice[T: Zeroable](data: []u8, opts: Options) ?T {
+    var source = SliceSource::new(data, opts);
+    defer source.drop();
+
+    var de = Deserializer::new(&source);
+    defer de.drop();
+
+    var value: T;
+    if (de.deserialize(&value, typeof(T)).is_none()) {
+        return Option:[T]::none();
+    }
+
+    return value;
+}
+
+/// Deserializes a `value` from the `data` slice using the default options, see `Options::new()`.
+/// Tokens without escape sequences borrow directly from `data`, so resulting
+/// `StringView` fields require `data` to outlive the returned value.
+pub func deserialize_slice[T: Zeroable](data: []u8) ?T {
+    return deserialize_with_options_slice:[T](data, Options {});
 }
 
 // Core implementations
+
+impl StringView : Deserialize {
+    /// Only accepts unescaped string tokens that borrow directly from the input.
+    pub func deserialize(mut self, de: mut& Deserializer) ?bool {
+        var token = de.string()?;
+        if (!token.borrowed) return Option:[bool]::none();
+
+        *self = token.text;
+        return true;
+    }
+}
 
 impl[T] Option[T] : Deserialize {
     func deserialize(mut self, de: mut& Deserializer) ?bool {
