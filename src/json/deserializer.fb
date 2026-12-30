@@ -147,6 +147,38 @@ impl Deserializer {
 
     // Deserialize
 
+    /// Deserializes a struct with the type `info` into `ptr` and returns `Some(true)`, otherwise `None` on error.
+    pub func deserialize_struct(mut self, ptr: mut* void, info: &TypeInfo) ?bool {
+	    self.object_start()?;
+
+	    var fields = info.fields();
+
+	    for (;;) {
+	        var kind = self.peek()?.kind;
+	        if (kind == TokenKind::EOF || kind == TokenKind::ObjectEnd) break;
+
+	        var property = self.property()?;
+	        var found = false;
+
+	        for (var field in fields.iter_ref()) {
+	            if (field.name != property.text) continue;
+	            if (!field.public) break;
+
+	            var ptr = &(ptr as mut* u8)[field.offset];
+	            self.deserialize(ptr, field.type_info)?;
+
+	            found = true;
+	            break;
+	        }
+
+	        if (found) continue;
+	        self.skip()?;
+	    }
+
+	    self.object_end()?;
+	    return true;
+    }
+
     /// Deserializes a value of type `info` into `ptr` and returns `Some(true)`, otherwise `None` on error.
     pub func deserialize(mut self, ptr: mut* void, info: &TypeInfo) ?bool {
         // Primitive
@@ -351,34 +383,7 @@ impl Deserializer {
 
         // Struct
         if (info.kind == TypeKind::Struct) {
-            self.object_start()?;
-
-            var fields = info.fields();
-
-            for (;;) {
-                var kind = self.peek()?.kind;
-                if (kind == TokenKind::EOF || kind == TokenKind::ObjectEnd) break;
-
-                var property = self.property()?;
-                var found = false;
-
-                for (var field in fields.iter_ref()) {
-                    if (field.name != property.text) continue;
-                    if (!field.public) break;
-
-                    var ptr = &(ptr as mut* u8)[field.offset];
-                    self.deserialize(ptr, field.type_info)?;
-
-                    found = true;
-                    break;
-                }
-
-                if (found) continue;
-                self.skip()?;
-            }
-
-            self.object_end()?;
-            return true;
+        	return self.deserialize_struct(ptr, info);
         }
 
         // Invalid
